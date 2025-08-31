@@ -73,7 +73,22 @@ These are not part of the requirements, but do keep these in mind, and also be p
 - How would you scale up the system to handle potentially millions of files?
 - CSV files can be very large and take a long time to process. This can be a problem using HTTP POST calls. How would you update the design to handle HTTP POST requests that can potentially take a long time to execute?
 
-**Acceptance Criteria 1**
+- Edge case testing
+  invalid query params, empty csv, negative/zero numbers
+  SQl injections: always use prepare statements/placeholders for values
+
+- Using PostgreSQL:
+  Pool connections using PgBouncer to handle thousands of req
+  Bulk Ingest
+
+  Asynchronous ingestion with queue:
+  http requests would not be block, allow retries on transient failures
+  can use RabbitMQ or Kafka.RabbitMQ is great for task queues and kafka is great for event streams and largescale ingestion
+
+- Upload Chunking: use s3 multipart upload so the file can be split into parts, if one part fail, only reloads that part
+  Processing chunking: stream CSV line by line and accumulate batches. if all rows valid, bulk insert using COPY, keeps memory usage flat and maintain atomicity
+
+- **Acceptance Criteria 1**
 
 - When the application starts up, it should be pre-loaded with testable data.
 - Expose `/users` endpoint that returns users with valid salary (`0` &lt;= salary &lt;= `4000`)
@@ -87,6 +102,26 @@ These are not part of the requirements, but do keep these in mind, and also be p
   ]
 }
 ```
+
+//salary in ascending order
+curl "http://localhost:3000/users?sort=SALARY"
+
+//return error, the sort must be name or salary
+curl "http://localhost:3000/users?sort=DESC"
+
+//return offset(skip) 1 and limit to 2
+curl "http://localhost:3000/users?sort=SALARY&offset=1&limit=2"
+
+curl "http://localhost:3000/users?min=2000&max=3200"
+
+//return invalid minmax
+curl "http://localhost:3000/users?min=5000&max=1000"
+
+//negative salary will not be included
+curl.exe -X POST "http://localhost:3000/upload" -H "Content-Type: application/x-www-form-urlencoded" --data-urlencode "file=$(Get-Content -Raw .\test.csv)"
+
+//throws error for the row that has salary col that is not a number
+curl.exe -X POST "http://localhost:3000/upload" -H "Content-Type: application/x-www-form-urlencoded" --data-urlencode "file=$(Get-Content -Raw .\bad.csv)"
 
 - Additional sub-criterias:
   - 1.1: `min` and `max`
