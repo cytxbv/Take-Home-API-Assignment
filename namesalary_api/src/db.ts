@@ -40,23 +40,19 @@ export function getUsers(
     return db.prepare(sql).all(...params) as User[];
 }
 
-//update existing salary
-export function upsertUser(u: User) {
-  db.prepare(`
+const UPSERT_SQL = `
     INSERT INTO users (name, salary)
     VALUES (?, ?)
     ON CONFLICT(name) DO UPDATE SET salary = excluded.salary
-    //on conflict runs when there is already an existing row with the name because name is a primary key 
-  `).run(u.name, u.salary);
+`;
+
+export function upsertUser(u: User) {
+  db.prepare(UPSERT_SQL).run(u.name, u.salary);
 }
 
 export function upsertMany(users: User[]) {
   // create stml sql statement
-  const stmt = db.prepare(`
-    INSERT INTO users (name, salary)
-    VALUES (?, ?)
-    ON CONFLICT(name) DO UPDATE SET salary = excluded.salary
-  `);
+  const stmt = db.prepare(UPSERT_SQL);
   const run = db.transaction((list: User[]) => {
     //db.transaction create function that executes all operations inside single transaction, ensures atomicity
     //for loop to loop through the array of User obj
@@ -66,3 +62,30 @@ export function upsertMany(users: User[]) {
   });
   run(users);
 }
+
+//update existing salary
+// export function upsertUser(u: User) {
+//   db.prepare(`
+//     INSERT INTO users (name, salary)
+//     VALUES (?, ?)
+//     ON CONFLICT(name) DO UPDATE SET salary = excluded.salary
+//     //on conflict runs when there is already an existing row with the name because name is a primary key 
+//   `).run(u.name, u.salary);
+// }
+
+// export function upsertMany(users: User[]) {
+//   // create stml sql statement
+//   const stmt = db.prepare(`
+//     INSERT INTO users (name, salary)
+//     VALUES (?, ?)
+//     ON CONFLICT(name) DO UPDATE SET salary = excluded.salary
+//   `);
+//   const run = db.transaction((list: User[]) => {
+//     //db.transaction create function that executes all operations inside single transaction, ensures atomicity
+//     //for loop to loop through the array of User obj
+//     for (const u of list) {
+//       stmt.run(u.name, u.salary);
+//     }
+//   });
+//   run(users);
+// }
